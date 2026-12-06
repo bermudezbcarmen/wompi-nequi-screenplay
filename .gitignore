@@ -1,6 +1,27 @@
 # Compiled class file
 *.class
 
+# Maven
+target/
+.flattened-pom.xml
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.properties.local
+*.secret
+secrets/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
 # Log file
 *.log
 
