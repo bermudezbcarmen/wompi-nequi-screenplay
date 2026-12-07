@@ -1,14 +1,13 @@
 package com.wompi.automation.abilities;
 
-import com.wompi.automation.utils.Json;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
-import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 
 /**
  * Habilidad que permite al actor consumir la API de Wompi.
- * Encapsula REST Assured: URL base, formato JSON y autenticación Bearer.
+ * Solo configura REST Assured (URL base, formato JSON, autenticación Bearer);
+ * las peticiones las envían las interacciones (EnviarGet, EnviarPost).
  */
 public class ConsumirApi implements Ability {
 
@@ -22,17 +21,12 @@ public class ConsumirApi implements Ability {
         return new ConsumirApi(urlBase);
     }
 
-    /** @param llave llave Bearer; null para enviar la petición sin autenticación */
-    public Response get(String ruta, String llave) {
-        return solicitud(llave).when().get(urlBase + "/" + ruta);
+    public String urlDe(String ruta) {
+        return urlBase + "/" + ruta;
     }
 
     /** @param llave llave Bearer; null para enviar la petición sin autenticación */
-    public Response post(String ruta, Object cuerpo, String llave) {
-        return solicitud(llave).body(Json.aTexto(cuerpo)).when().post(urlBase + "/" + ruta);
-    }
-
-    private RequestSpecification solicitud(String llave) {
+    public RequestSpecification solicitud(String llave) {
         RequestSpecification especificacion = RestAssured.given()
                 .contentType(ContentType.JSON)
                 .accept(ContentType.JSON);

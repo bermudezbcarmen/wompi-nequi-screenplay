@@ -87,15 +87,26 @@ Las variables también pueden definirse como variables de entorno del sistema; t
 ```
 src/test/
 ├── java/com/wompi/automation/
-│   ├── abilities/   # ConsumirApi (REST Assured)
+│   ├── abilities/   # ConsumirApi (configura REST Assured)
 │   ├── actors/      # Actor, Cast, Task, Question, Memoria
 │   ├── tasks/       # ObtenerTokenDeAceptacion, CrearTransaccionNequi, ConsultarTransaccion
+│   ├── interactions/ # EnviarGet, EnviarPost (envío HTTP)
 │   ├── questions/   # CodigoDeRespuesta, EstadoDeLaTransaccion, DetalleDelError, ...
 │   ├── models/      # Request / response (Jackson)
 │   ├── utils/       # FirmaIntegridad, GeneradorReferencia, Polling, Json
 │   ├── config/      # EnvConfig
+│   ├── testdata/    # TransaccionData, DatosDePrueba
 │   ├── steps/       # Step definitions
 │   ├── hooks/       # Before / After
 │   └── runner/      # RunCucumberTest
-└── resources/features/   # Escenarios en Gherkin
+└── resources/
+    ├── features/    # Escenarios en Gherkin
+    └── testdata/    # Datasets JSON (nequi_transacciones.json)
 ```
+
+## Datos de prueba
+
+Los valores de cada caso (monto, moneda, correo, etc.) están en `src/test/resources/testdata/nequi_transacciones.json`.
+Cada dataset declara solo lo que cambia respecto a `base`. Para agregar un caso, añade una entrada al JSON y úsala en un
+`.feature`: `Cuando el comercio crea una transacción Nequi con los datos "mi_dataset"`.
+Los resultados esperados quedan en el `.feature`. Las llaves y los números de prueba de Nequi no van en el dataset: están en `.env`.

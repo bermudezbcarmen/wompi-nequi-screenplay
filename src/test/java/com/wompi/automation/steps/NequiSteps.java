@@ -42,66 +42,32 @@ public class NequiSteps {
 
     @Cuando("el comercio crea una transacción Nequi con el número que aprueba")
     public void creaTransaccionAprobada() {
-        Cast.actual().intenta(CrearTransaccionNequi.aprobada());
+        Cast.actual().intenta(CrearTransaccionNequi.conLosDatos("aprobada"));
     }
 
     @Cuando("el comercio crea una transacción Nequi con el número que rechaza")
     public void creaTransaccionRechazada() {
-        Cast.actual().intenta(CrearTransaccionNequi.rechazada());
+        Cast.actual().intenta(CrearTransaccionNequi.conLosDatos("rechazada"));
     }
 
-    @Cuando("el comercio crea una transacción Nequi con un monto de {string}")
-    public void creaTransaccionConMonto(String monto) {
-        Cast.actual().intenta(CrearTransaccionNequi.aprobada().conMonto(monto));
-    }
-
-    @Cuando("el comercio crea una transacción Nequi con la moneda {string}")
-    public void creaTransaccionConMoneda(String moneda) {
-        Cast.actual().intenta(CrearTransaccionNequi.aprobada().conMoneda(moneda));
-    }
-
-    @Cuando("el comercio crea una transacción Nequi con el correo {string}")
-    public void creaTransaccionConCorreo(String correo) {
-        Cast.actual().intenta(CrearTransaccionNequi.aprobada().conCorreo(correo));
-    }
-
-    @Cuando("el comercio crea una transacción Nequi con el celular {string}")
-    public void creaTransaccionConCelular(String celular) {
-        Cast.actual().intenta(CrearTransaccionNequi.aprobada().conCelular(celular));
-    }
-
-    @Cuando("el comercio crea una transacción Nequi con una firma de integridad inválida")
-    public void creaTransaccionConFirmaInvalida() {
-        Cast.actual().intenta(CrearTransaccionNequi.aprobada().conFirma("firma_de_integridad_invalida"));
-    }
-
-    @Cuando("el comercio crea una transacción Nequi sin el token de aceptación")
-    public void creaTransaccionSinToken() {
-        Cast.actual().intenta(CrearTransaccionNequi.aprobada().sinTokenDeAceptacion());
+    /** Los datos de entrada de cada caso están en src/test/resources/testdata/nequi_transacciones.json */
+    @Cuando("el comercio crea una transacción Nequi con los datos {string}")
+    public void creaTransaccionConLosDatos(String dataset) {
+        Cast.actual().intenta(CrearTransaccionNequi.conLosDatos(dataset));
     }
 
     @Cuando("el comercio crea una transacción Nequi con el token de aceptación que ya fue usado")
     public void creaTransaccionConTokenUsado() {
         Actor actor = Cast.actual();
         String tokenUsado = actor.recordado(Memoria.TOKEN_ACEPTACION, String.class);
-        actor.intenta(CrearTransaccionNequi.aprobada().conTokenDeAceptacion(tokenUsado));
-    }
-
-    @Cuando("el comercio crea una transacción Nequi sin autenticación")
-    public void creaTransaccionSinAutenticacion() {
-        Cast.actual().intenta(CrearTransaccionNequi.aprobada().sinAutenticacion());
-    }
-
-    @Cuando("el comercio crea una transacción Nequi con una llave privada incorrecta")
-    public void creaTransaccionConLlaveIncorrecta() {
-        Cast.actual().intenta(CrearTransaccionNequi.aprobada().conLlavePrivada("claveincorrecta"));
+        actor.intenta(CrearTransaccionNequi.conLosDatos("aprobada").conTokenDeAceptacion(tokenUsado));
     }
 
     @Cuando("el comercio crea dos transacciones Nequi con la misma referencia")
     public void creaDosTransaccionesConLaMismaReferencia() {
         String referencia = GeneradorReferencia.nueva();
         Actor actor = Cast.actual();
-        actor.intenta(CrearTransaccionNequi.aprobada().conReferencia(referencia));
+        actor.intenta(CrearTransaccionNequi.conLosDatos("aprobada").conReferencia(referencia));
         assertThat(actor.pregunta(CodigoDeRespuesta.ultimo()))
                 .as("La primera creación con la referencia " + referencia + " debe ser aceptada")
                 .isIn(200, 201);
@@ -110,7 +76,7 @@ public class NequiSteps {
                 .as("Código HTTP al renovar el token de aceptación").isEqualTo(200);
         assertThat(actor.pregunta(TokenDeAceptacion.guardado()))
                 .as("Nuevo token de aceptación").isNotBlank();
-        actor.intenta(CrearTransaccionNequi.aprobada().conReferencia(referencia));
+        actor.intenta(CrearTransaccionNequi.conLosDatos("aprobada").conReferencia(referencia));
     }
 
     // ---------- Cuando: consultar transacción ----------

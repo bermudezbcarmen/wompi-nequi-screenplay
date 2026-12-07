@@ -1,10 +1,11 @@
 package com.wompi.automation.tasks;
 
-import com.wompi.automation.abilities.ConsumirApi;
 import com.wompi.automation.actors.Actor;
 import com.wompi.automation.actors.Memoria;
 import com.wompi.automation.actors.Task;
 import com.wompi.automation.config.EnvConfig;
+import com.wompi.automation.interactions.EnviarGet;
+import com.wompi.automation.interactions.Interaction;
 import com.wompi.automation.models.TransactionResponse;
 import com.wompi.automation.utils.Json;
 import com.wompi.automation.utils.Polling;
@@ -45,19 +46,21 @@ public class ConsultarTransaccion implements Task {
 
         // Se usa la llave pública; si la API exige otra llave para esta consulta, ajustar aquí.
         String llavePublica = EnvConfig.requerir("WOMPI_PUBLIC_KEY");
-        ConsumirApi api = actor.habilidad(ConsumirApi.class);
+        Interaction consulta = EnviarGet.a("transactions/" + idFinal).conLlave(llavePublica);
 
-        Response respuesta;
         if (hastaEstadoFinal) {
             Duration limite = Duration.ofSeconds(EnvConfig.obtenerEntero("POLL_TIMEOUT_SECONDS", 60));
             Duration intervalo = Duration.ofSeconds(EnvConfig.obtenerEntero("POLL_INTERVAL_SECONDS", 3));
-            respuesta = Polling.esperarHasta(
-                    () -> api.get("transactions/" + idFinal, llavePublica),
-                    ConsultarTransaccion::esEstadoFinal, limite, intervalo);
+            Polling.esperarHasta(() -> consultar(actor, consulta), ConsultarTransaccion::esEstadoFinal, limite, intervalo);
         } else {
-            respuesta = api.get("transactions/" + idFinal, llavePublica);
+            actor.intenta(consulta);
         }
-        actor.recordar(Memoria.ULTIMA_RESPUESTA, respuesta);
+    }
+
+    /** Ejecuta la consulta y devuelve la respuesta que la interacción dejó en la memoria del actor. */
+    private static Response consultar(Actor actor, Interaction consulta) {
+        actor.intenta(consulta);
+        return actor.recordado(Memoria.ULTIMA_RESPUESTA, Response.class);
     }
 
     private static boolean esEstadoFinal(Response respuesta) {
