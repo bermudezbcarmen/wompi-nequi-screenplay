@@ -7,18 +7,18 @@ import io.restassured.specification.RequestSpecification;
 /**
  * Habilidad que permite al actor consumir la API de Wompi.
  * Solo configura REST Assured (URL base, formato JSON, autenticación Bearer);
- * las peticiones las envían las interacciones (EnviarGet, EnviarPost).
+ * las peticiones las envían las interacciones (GetRequest, PostRequest).
  */
-public class ConsumirApi implements Ability {
+public class ApiClient implements Ability {
 
     private final String urlBase;
 
-    private ConsumirApi(String urlBase) {
+    private ApiClient(String urlBase) {
         this.urlBase = urlBase.endsWith("/") ? urlBase.substring(0, urlBase.length() - 1) : urlBase;
     }
 
-    public static ConsumirApi en(String urlBase) {
-        return new ConsumirApi(urlBase);
+    public static ApiClient en(String urlBase) {
+        return new ApiClient(urlBase);
     }
 
     public String urlDe(String ruta) {

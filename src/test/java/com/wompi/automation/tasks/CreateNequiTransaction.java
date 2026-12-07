@@ -1,16 +1,16 @@
 package com.wompi.automation.tasks;
 
 import com.wompi.automation.actors.Actor;
-import com.wompi.automation.actors.Memoria;
+import com.wompi.automation.actors.ActorMemory;
 import com.wompi.automation.actors.Task;
 import com.wompi.automation.config.EnvConfig;
-import com.wompi.automation.interactions.EnviarPost;
+import com.wompi.automation.interactions.PostRequest;
 import com.wompi.automation.models.TransactionRequest;
 import com.wompi.automation.models.TransactionResponse;
-import com.wompi.automation.testdata.DatosDePrueba;
-import com.wompi.automation.testdata.TransaccionData;
-import com.wompi.automation.utils.FirmaIntegridad;
-import com.wompi.automation.utils.GeneradorReferencia;
+import com.wompi.automation.testdata.TestDataLoader;
+import com.wompi.automation.testdata.TransactionTestData;
+import com.wompi.automation.utils.IntegritySignature;
+import com.wompi.automation.utils.ReferenceGenerator;
 import com.wompi.automation.utils.Json;
 import io.restassured.response.Response;
 
@@ -20,46 +20,46 @@ import java.util.logging.Logger;
 /**
  * Crea una transacción con Nequi usando un dataset de src/test/resources/testdata.
  * La tarea solo sabe CÓMO crear la transacción; los valores salen del dataset y del .env,
- * y el envío HTTP lo hace la interacción EnviarPost.
+ * y el envío HTTP lo hace la interacción PostRequest.
  */
-public class CrearTransaccionNequi implements Task {
+public class CreateNequiTransaction implements Task {
 
     private static final String TIPO_METODO_PAGO = "NEQUI"; // constante del protocolo, no un dato de prueba
-    private static final Logger LOGGER = Logger.getLogger(CrearTransaccionNequi.class.getName());
+    private static final Logger LOGGER = Logger.getLogger(CreateNequiTransaction.class.getName());
 
-    private final TransaccionData datos;
+    private final TransactionTestData datos;
     private String referencia;
     private String tokenAceptacion;
 
-    private CrearTransaccionNequi(TransaccionData datos) {
+    private CreateNequiTransaction(TransactionTestData datos) {
         this.datos = datos;
     }
 
-    public static CrearTransaccionNequi conLosDatos(String nombreDelDataset) {
-        return new CrearTransaccionNequi(DatosDePrueba.nequi(nombreDelDataset));
+    public static CreateNequiTransaction conLosDatos(String nombreDelDataset) {
+        return new CreateNequiTransaction(TestDataLoader.nequi(nombreDelDataset));
     }
 
     /** La referencia se genera en ejecución (debe ser única); solo se fija a mano para probar duplicados. */
-    public CrearTransaccionNequi conReferencia(String referencia) {
+    public CreateNequiTransaction conReferencia(String referencia) {
         this.referencia = referencia;
         return this;
     }
 
     /** Fuerza un token de aceptación concreto (por ejemplo, uno ya usado). Tiene prioridad sobre el del dataset. */
-    public CrearTransaccionNequi conTokenDeAceptacion(String token) {
+    public CreateNequiTransaction conTokenDeAceptacion(String token) {
         this.tokenAceptacion = token;
         return this;
     }
 
     @Override
     public void ejecutarComo(Actor actor) {
-        String referenciaFinal = referencia != null ? referencia : GeneradorReferencia.nueva();
+        String referenciaFinal = referencia != null ? referencia : ReferenceGenerator.nueva();
         BigDecimal monto = new BigDecimal(datos.montoEnCentavos());
         String celular = datos.celular() != null ? datos.celular()
                 : EnvConfig.requerir(variableDelCelular(datos.tipoCelular()));
         String firma = datos.firma() != null ? datos.firma() : calcularFirma(referenciaFinal, monto);
         String token = tokenAceptacion != null ? tokenAceptacion
-                : (datos.omiteTokenDeAceptacion() ? null : actor.recordado(Memoria.TOKEN_ACEPTACION, String.class));
+                : (datos.omiteTokenDeAceptacion() ? null : actor.recordado(ActorMemory.TOKEN_ACEPTACION, String.class));
 
         TransactionRequest cuerpo = new TransactionRequest(
                 token, monto, datos.moneda(), firma, datos.correo(), referenciaFinal,
@@ -68,10 +68,10 @@ public class CrearTransaccionNequi implements Task {
         String llave = datos.omiteAutenticacion() ? null
                 : (datos.llavePrivada() != null ? datos.llavePrivada() : EnvConfig.requerir("WOMPI_PRIVATE_KEY"));
 
-        actor.intenta(EnviarPost.a("transactions").conCuerpo(cuerpo).conLlave(llave));
+        actor.intenta(PostRequest.a("transactions").conCuerpo(cuerpo).conLlave(llave));
 
-        Response respuesta = actor.recordado(Memoria.ULTIMA_RESPUESTA, Response.class);
-        actor.recordar(Memoria.ULTIMA_SOLICITUD, cuerpo);
+        Response respuesta = actor.recordado(ActorMemory.ULTIMA_RESPUESTA, Response.class);
+        actor.recordar(ActorMemory.ULTIMA_SOLICITUD, cuerpo);
 
         if (respuesta.statusCode() == 200 || respuesta.statusCode() == 201) {
             String transactionId = Json.intentarLeer(respuesta.asString(), TransactionResponse.class)
@@ -79,7 +79,7 @@ public class CrearTransaccionNequi implements Task {
                     .map(TransactionResponse.Data::id)
                     .orElseThrow(() -> new IllegalStateException(
                             "La respuesta exitosa de la transacción no contiene data.id."));
-            actor.recordar(Memoria.ID_TRANSACCION, transactionId);
+            actor.recordar(ActorMemory.ID_TRANSACCION, transactionId);
             LOGGER.info(() -> "transaction_id=" + transactionId);
         }
     }
@@ -91,7 +91,7 @@ public class CrearTransaccionNequi implements Task {
                     + "(stagtest_integrity_...). Longitud actual: " + llaveIntegridad.length()
                     + ". Revisa el archivo .env.");
         }
-        return FirmaIntegridad.calcular(referenciaFinal, monto.toPlainString(), datos.moneda(), llaveIntegridad);
+        return IntegritySignature.calcular(referenciaFinal, monto.toPlainString(), datos.moneda(), llaveIntegridad);
     }
 
     private static String variableDelCelular(String tipoCelular) {

@@ -5,7 +5,7 @@ package com.wompi.automation.testdata;
  * los campos nulos se completan con los de "base".
  * Los secretos (llaves reales, números de prueba) NO van aquí: viven en .env.
  */
-public record TransaccionData(
+public record TransactionTestData(
         String montoEnCentavos,
         String moneda,
         String correo,
@@ -17,8 +17,8 @@ public record TransaccionData(
         String llavePrivada) {       // llave de prueba inválida (no es un secreto real)
 
     /** Combina este dataset (prioridad) con el dataset base. */
-    public TransaccionData sobre(TransaccionData base) {
-        return new TransaccionData(
+    public TransactionTestData sobre(TransactionTestData base) {
+        return new TransactionTestData(
                 elegir(montoEnCentavos, base.montoEnCentavos),
                 elegir(moneda, base.moneda),
                 elegir(correo, base.correo),

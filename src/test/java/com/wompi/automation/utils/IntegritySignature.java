@@ -10,9 +10,9 @@ import java.util.HexFormat;
  * referencia + monto en centavos + moneda + llave de integridad.
  * Verifica el orden exacto en la documentación oficial.
  */
-public final class FirmaIntegridad {
+public final class IntegritySignature {
 
-    private FirmaIntegridad() {
+    private IntegritySignature() {
     }
 
     public static String calcular(String referencia, String montoEnCentavos, String moneda, String llaveIntegridad) {

@@ -21,24 +21,25 @@ El framework automatiza la creación y consulta de transacciones Nequi contra el
 ┌─────────────────────────────────────────────────────────────┐
 │  Features (Gherkin)            src/test/resources/features  │  Qué se prueba, en lenguaje de negocio
 ├─────────────────────────────────────────────────────────────┤
-│  Step definitions + Hooks      steps/, hooks/               │  Traduce Gherkin a acciones del actor
+│  Step definitions + Hooks      steps/, hooks/               │  Steps por token, transacción,
+│                                                             │  consultas y validaciones comunes
 ├─────────────────────────────────────────────────────────────┤
 │  Actor y Cast                  actors/                      │  Quién actúa y qué recuerda (token, id)
 ├─────────────────────────────────────────────────────────────┤
-│  Tasks (qué hace el actor)     tasks/                       │  ObtenerTokenDeAceptacion,
-│                                                             │  CrearTransaccionNequi,
-│                                                             │  ConsultarTransaccion
+│  Tasks (qué hace el actor)     tasks/                       │  GetAcceptanceToken,
+│                                                             │  CreateNequiTransaction,
+│                                                             │  QueryTransaction
 ├─────────────────────────────────────────────────────────────┤
-│  Interactions (cómo lo hace)   interactions/                │  EnviarGet, EnviarPost
+│  Interactions (cómo lo hace)   interactions/                │  GetRequest, PostRequest
 ├─────────────────────────────────────────────────────────────┤
-│  Questions (qué se verifica)   questions/                   │  CodigoDeRespuesta,
-│                                                             │  EstadoDeLaTransaccion, DetalleDelError
+│  Questions (qué se verifica)   questions/                   │  ResponseCode,
+│                                                             │  TransactionStatus, ErrorDetails
 ├─────────────────────────────────────────────────────────────┤
-│  Abilities                     abilities/                   │  ConsumirApi (configura REST Assured)
+│  Abilities                     abilities/                   │  ApiClient (configura REST Assured)
 ├─────────────────────────────────────────────────────────────┤
 │  Modelos (Jackson)             models/                      │  Request / Response tipados
 ├─────────────────────────────────────────────────────────────┤
-│  Utilidades                    utils/                       │  FirmaIntegridad, Polling, GeneradorReferencia
+│  Utilidades                    utils/                       │  IntegritySignature, Polling, ReferenceGenerator
 ├─────────────────────────────────────────────────────────────┤
 │  Datos de prueba               testdata/                    │  Datasets JSON (valores no secretos)
 ├─────────────────────────────────────────────────────────────┤
@@ -61,17 +62,18 @@ repositorio/
 └── src/
     └── test/
         ├── java/com/wompi/automation/
-        │   ├── abilities/     # Ability, ConsumirApi
-        │   ├── actors/        # Actor, Cast, Task, Question, Memoria
-        │   ├── tasks/         # ObtenerTokenDeAceptacion, CrearTransaccionNequi, ConsultarTransaccion
-        │   ├── interactions/  # Interaction, EnviarGet, EnviarPost
-        │   ├── questions/     # CodigoDeRespuesta, EstadoDeLaTransaccion, DatosDeLaTransaccion,
-        │   │                  # SolicitudEnviada, TokenDeAceptacion, DetalleDelError
+        │   ├── abilities/     # Ability, ApiClient
+        │   ├── actors/        # Actor, Cast, Task, Question, ActorMemory
+        │   ├── tasks/         # GetAcceptanceToken, CreateNequiTransaction, QueryTransaction
+        │   ├── interactions/  # Interaction, GetRequest, PostRequest
+        │   ├── questions/     # ResponseCode, TransactionStatus, TransactionDetails,
+        │   │                  # SubmittedRequest, AcceptanceTokenQuestion, ErrorDetails
         │   ├── models/        # TransactionRequest, TransactionResponse, MerchantResponse, ErrorResponse
-        │   ├── utils/         # FirmaIntegridad, GeneradorReferencia, Polling, Json
+        │   ├── utils/         # IntegritySignature, ReferenceGenerator, Polling, Json
         │   ├── config/        # EnvConfig
-        │   ├── testdata/      # TransaccionData, DatosDePrueba (carga de datasets)
-        │   ├── steps/         # NequiSteps
+        │   ├── testdata/      # TransactionTestData, TestDataLoader (carga de datasets)
+        │   ├── steps/         # AcceptanceTokenSteps, NequiTransactionSteps,
+        │   │                  # TransactionQuerySteps, CommonValidationSteps
         │   ├── hooks/         # Hooks
         │   └── runner/        # RunCucumberTest (Cucumber + JUnit 5)
         └── resources/
@@ -83,6 +85,11 @@ repositorio/
                 ├── transacciones_nequi_exitosas.feature
                 └── transacciones_nequi_negativas.feature
 ```
+
+La capa `steps` se divide por responsabilidad: `AcceptanceTokenSteps` cubre el token de aceptación;
+`NequiTransactionSteps`, la creación de transacciones y la comparación de sus datos;
+`TransactionQuerySteps`, las consultas y estados; y `CommonValidationSteps`, las respuestas HTTP y
+los errores compartidos.
 
 ### 2.3 Flujo de la prueba principal
 
@@ -98,10 +105,10 @@ repositorio/
 Screenplay modela la prueba desde el punto de vista de quien actúa, no desde las clases técnicas. Sus piezas en este framework:
 
 - **Actor:** el comercio que paga con Nequi. Tiene un nombre, recuerda datos entre pasos (token de aceptación, id de transacción, última respuesta) y puede tener habilidades.
-- **Ability (habilidad):** `ConsumirApi` le da al actor la capacidad de hablar con la API. Encapsula la configuración de REST Assured (URL base, formato JSON, cabecera Bearer); no envía peticiones por sí sola.
-- **Task (tarea):** acciones de negocio que el actor realiza, por ejemplo `ObtenerTokenDeAceptacion`, `CrearTransaccionNequi` y `ConsultarTransaccion`. Una tarea no hace HTTP: arma los datos (a partir de un dataset y del `.env`) y los entrega a una interacción.
-- **Interaction (interacción):** acciones de bajo nivel y reutilizables que usan una habilidad: `EnviarGet` y `EnviarPost` envían la petición con `ConsumirApi` y dejan la respuesta en la memoria del actor. Es la capa que separa "qué hace el negocio" de "cómo se envía la petición".
-- **Question (pregunta):** consultas sobre lo ocurrido, por ejemplo `CodigoDeRespuesta`, `EstadoDeLaTransaccion` y `DetalleDelError`. Las verificaciones usan AssertJ.
+- **Ability (habilidad):** `ApiClient` le da al actor la capacidad de hablar con la API. Encapsula la configuración de REST Assured (URL base, formato JSON, cabecera Bearer); no envía peticiones por sí sola.
+- **Task (tarea):** acciones de negocio que el actor realiza, por ejemplo `GetAcceptanceToken`, `CreateNequiTransaction` y `QueryTransaction`. Una tarea no hace HTTP: arma los datos (a partir de un dataset y del `.env`) y los entrega a una interacción.
+- **Interaction (interacción):** acciones de bajo nivel y reutilizables que usan una habilidad: `GetRequest` y `PostRequest` envían la petición con `ApiClient` y dejan la respuesta en la memoria del actor. Es la capa que separa "qué hace el negocio" de "cómo se envía la petición".
+- **Question (pregunta):** consultas sobre lo ocurrido, por ejemplo `ResponseCode`, `TransactionStatus` y `ErrorDetails`. Las verificaciones usan AssertJ.
 
 ### Por qué este patrón
 
@@ -166,18 +173,18 @@ Etiquetas: `@smoke`, `@exitoso`, `@alterno`, `@negativo` y `@autenticacion`. La 
 | **Maven** | Gestión de dependencias y ejecución estándar. |
 | **Cucumber con Gherkin** | Requisito de BDD. Los escenarios en Gherkin sirven como documentación ejecutable y los entiende también quien no programa. |
 | **JUnit 5** | Motor de ejecución de las pruebas (JUnit Platform) mediante el runner de Cucumber. |
-| **REST Assured** | Cliente HTTP con sintaxis fluida, encapsulado dentro de la habilidad `ConsumirApi`. |
+| **REST Assured** | Cliente HTTP con sintaxis fluida, encapsulado dentro de la habilidad `ApiClient`. |
 | **Jackson** | Serialización de las peticiones y deserialización de las respuestas hacia modelos tipados. |
 | **AssertJ** | Aserciones legibles y con mensajes de error claros, usadas en las preguntas y en los steps. |
 | **Screenplay implementado en el propio proyecto** | Se evita una dependencia adicional y se muestra el diseño de cada pieza (actor, habilidad, tarea, interacción, pregunta). |
-| **Capa de interacciones (`EnviarGet`, `EnviarPost`)** | Las tareas no llaman directo a REST Assured. Todo el envío HTTP está en dos clases pequeñas: un cambio de cabeceras, logging o reintentos se hace en un solo lugar y las tareas se leen como lógica de negocio. |
+| **Capa de interacciones (`GetRequest`, `PostRequest`)** | Las tareas no llaman directo a REST Assured. Todo el envío HTTP está en dos clases pequeñas: un cambio de cabeceras, logging o reintentos se hace en un solo lugar y las tareas se leen como lógica de negocio. |
 | **Datos de prueba en datasets JSON** | Los valores de cada caso (monto, moneda, correo, celular, firma inválida, etc.) viven en `src/test/resources/testdata/nequi_transacciones.json`, no en el código. Cada dataset declara solo lo que cambia respecto a `base`, así un negativo es la variación de un dato. Un error de tipeo en el JSON falla de inmediato (lectura estricta). Los resultados esperados se mantienen en los `.feature` para que el escenario se lea completo. |
 | **Separación datos / secretos / comportamiento** | Datasets: valores de negocio no secretos. `.env`: llaves y números de prueba. Tareas: solo la lógica de cómo crear y consultar. Las constantes del protocolo (por ejemplo, el tipo de método de pago `NEQUI`) se mantienen en el código. |
 | **Estado del actor en lugar de variables estáticas** | El actor recuerda el token de aceptación, el id de la transacción y la última respuesta. Se crea un actor por escenario, así las pruebas no comparten estado. |
 | **Variables de entorno** | `EnvConfig` lee primero las variables del sistema y, si no existen, un archivo `.env` local. Las llaves nunca se versionan: `.env` está en `.gitignore` y se documenta `.env.example`. |
 | **Polling con tiempo máximo (utilidad propia)** | Una transacción Nequi no se aprueba al instante. Evita esperas fijas, que hacen las pruebas lentas e inestables. Intervalo y tiempo máximo son configurables. |
-| **Referencia única por ejecución** | `GeneradorReferencia` combina marca de tiempo y valor aleatorio. Evita colisiones entre corridas, porque la referencia debe ser única. |
-| **Firma en una utilidad aislada** | `FirmaIntegridad` calcula SHA-256 con `MessageDigest`. Es fácil de verificar contra la documentación. |
+| **Referencia única por ejecución** | `ReferenceGenerator` combina marca de tiempo y valor aleatorio. Evita colisiones entre corridas, porque la referencia debe ser única. |
+| **Firma en una utilidad aislada** | `IntegritySignature` calcula SHA-256 con `MessageDigest`. Es fácil de verificar contra la documentación. |
 | **Negativos como variaciones de un caso válido** | Cada dataset negativo cambia un solo dato respecto a `base`, así el resultado se atribuye a esa causa. |
 | **Etiquetas de Cucumber (`@smoke`, `@exitoso`, `@alterno`, `@negativo`, `@autenticacion`)** | Permiten ejecutar subconjuntos de las pruebas. |
 | **Reporte HTML/JSON de Cucumber** | Evidencia de ejecución sin herramientas adicionales. |
@@ -267,6 +274,6 @@ Los reportes quedan en `target/cucumber-reports/` (HTML y JSON).
   - Las pruebas negativas validan códigos HTTP y mensajes específicos para validación, autenticación, recursos inexistentes y referencias duplicadas.
   - El caso de referencia duplicada obtiene un token de aceptación nuevo antes de la segunda solicitud.
   - Las respuestas exitosas de creación registran `transaction_id` en el log.
-  - Los datos de entrada de los escenarios se externalizaron a un dataset JSON (`nequi_transacciones.json`) y se eliminaron los valores quemados de `CrearTransaccionNequi`.
-  - Se agregó la capa de interacciones (`EnviarGet`, `EnviarPost`): las tareas dejaron de llamar directamente a la habilidad `ConsumirApi`.
+  - Los datos de entrada de los escenarios se externalizaron a un dataset JSON (`nequi_transacciones.json`) y se eliminaron los valores quemados de `CreateNequiTransaction`.
+  - Se agregó la capa de interacciones (`GetRequest`, `PostRequest`): las tareas dejaron de llamar directamente a la habilidad `ApiClient`.
 - **Seguridad:** revisé que ninguna llave quedara en el código, en `.env.example` ni en el historial de commits.

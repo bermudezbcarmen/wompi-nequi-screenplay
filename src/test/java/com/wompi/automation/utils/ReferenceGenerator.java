@@ -3,9 +3,9 @@ package com.wompi.automation.utils;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Genera referencias únicas por ejecución (la referencia de una transacción debe ser única). */
-public final class GeneradorReferencia {
+public final class ReferenceGenerator {
 
-    private GeneradorReferencia() {
+    private ReferenceGenerator() {
     }
 
     public static String nueva() {

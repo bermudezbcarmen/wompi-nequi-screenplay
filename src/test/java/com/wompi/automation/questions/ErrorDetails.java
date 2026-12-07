@@ -1,22 +1,22 @@
 package com.wompi.automation.questions;
 
 import com.wompi.automation.actors.Actor;
-import com.wompi.automation.actors.Memoria;
+import com.wompi.automation.actors.ActorMemory;
 import com.wompi.automation.actors.Question;
 import com.wompi.automation.models.ErrorResponse;
 import com.wompi.automation.utils.Json;
 import io.restassured.response.Response;
 
 /** Indica si la última respuesta trae un detalle de error. */
-public class DetalleDelError implements Question<Boolean> {
+public class ErrorDetails implements Question<Boolean> {
 
-    public static DetalleDelError presente() {
-        return new DetalleDelError();
+    public static ErrorDetails presente() {
+        return new ErrorDetails();
     }
 
     @Override
     public Boolean respondidaPor(Actor actor) {
-        Response respuesta = actor.recordado(Memoria.ULTIMA_RESPUESTA, Response.class);
+        Response respuesta = actor.recordado(ActorMemory.ULTIMA_RESPUESTA, Response.class);
         if (respuesta == null) {
             throw new IllegalStateException("El actor aún no ha recibido ninguna respuesta.");
         }

@@ -87,22 +87,34 @@ Las variables también pueden definirse como variables de entorno del sistema; t
 ```
 src/test/
 ├── java/com/wompi/automation/
-│   ├── abilities/   # ConsumirApi (configura REST Assured)
-│   ├── actors/      # Actor, Cast, Task, Question, Memoria
-│   ├── tasks/       # ObtenerTokenDeAceptacion, CrearTransaccionNequi, ConsultarTransaccion
-│   ├── interactions/ # EnviarGet, EnviarPost (envío HTTP)
-│   ├── questions/   # CodigoDeRespuesta, EstadoDeLaTransaccion, DetalleDelError, ...
+│   ├── abilities/   # ApiClient (configura REST Assured)
+│   ├── actors/      # Actor, Cast, Task, Question, ActorMemory
+│   ├── tasks/       # GetAcceptanceToken, CreateNequiTransaction, QueryTransaction
+│   ├── interactions/ # GetRequest, PostRequest (envío HTTP)
+│   ├── questions/   # ResponseCode, TransactionStatus, TransactionDetails,
+│   │                # SubmittedRequest, AcceptanceTokenQuestion, ErrorDetails
 │   ├── models/      # Request / response (Jackson)
-│   ├── utils/       # FirmaIntegridad, GeneradorReferencia, Polling, Json
+│   ├── utils/       # IntegritySignature, ReferenceGenerator, Polling, Json
 │   ├── config/      # EnvConfig
-│   ├── testdata/    # TransaccionData, DatosDePrueba
-│   ├── steps/       # Step definitions
+│   ├── testdata/    # TransactionTestData, TestDataLoader
+│   ├── steps/
+│   │   ├── AcceptanceTokenSteps.java
+│   │   ├── NequiTransactionSteps.java
+│   │   ├── TransactionQuerySteps.java
+│   │   └── CommonValidationSteps.java
 │   ├── hooks/       # Before / After
 │   └── runner/      # RunCucumberTest
 └── resources/
     ├── features/    # Escenarios en Gherkin
     └── testdata/    # Datasets JSON (nequi_transacciones.json)
 ```
+
+Los step definitions se organizan por responsabilidad:
+
+- `AcceptanceTokenSteps`: obtiene el token de aceptación y valida los casos relacionados con su uso.
+- `NequiTransactionSteps`: crea transacciones Nequi y compara la respuesta con la solicitud.
+- `TransactionQuerySteps`: consulta transacciones y verifica su estado.
+- `CommonValidationSteps`: valida códigos HTTP y errores compartidos por distintos escenarios.
 
 ## Datos de prueba
 
