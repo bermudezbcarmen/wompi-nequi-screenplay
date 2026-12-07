@@ -10,19 +10,37 @@ public final class Polling {
     private Polling() {
     }
 
-    /** Devuelve el último valor obtenido, se haya cumplido o no la condición antes del límite. */
-    public static <T> T esperarHasta(Supplier<T> fuente, Predicate<T> condicion, Duration limite, Duration intervalo) {
-        long fin = System.nanoTime() + limite.toNanos();
+    /**
+     * @param valor           último valor obtenido
+     * @param condicionCumplida si el último valor cumplió la condición antes del límite
+     * @param intentos        cuántas veces se consultó la fuente
+     */
+    public record Resultado<T>(T valor, boolean condicionCumplida, int intentos, Duration transcurrido) {
+    }
+
+    public static <T> Resultado<T> esperarHasta(Supplier<T> fuente, Predicate<T> condicion,
+                                                Duration limite, Duration intervalo) {
+        if (intervalo.isZero() || intervalo.isNegative()) {
+            throw new IllegalArgumentException("El intervalo del polling debe ser mayor que cero");
+        }
+        long inicio = System.nanoTime();
+        long fin = inicio + limite.toNanos();
+        int intentos = 1;
         T valor = fuente.get();
         while (!condicion.test(valor) && System.nanoTime() < fin) {
-            try {
-                Thread.sleep(intervalo.toMillis());
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException("La espera fue interrumpida", e);
-            }
+            dormir(intervalo);
             valor = fuente.get();
+            intentos++;
         }
-        return valor;
+        return new Resultado<>(valor, condicion.test(valor), intentos, Duration.ofNanos(System.nanoTime() - inicio));
+    }
+
+    private static void dormir(Duration intervalo) {
+        try {
+            Thread.sleep(intervalo.toMillis());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("La espera fue interrumpida", e);
+        }
     }
 }

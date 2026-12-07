@@ -21,10 +21,10 @@ public class GetAcceptanceToken implements Task {
         String llavePublica = EnvConfig.requerir("WOMPI_PUBLIC_KEY");
         actor.intenta(GetRequest.a("merchants/" + llavePublica).conLlave(llavePublica));
 
-        Response respuesta = actor.recordado(ActorMemory.ULTIMA_RESPUESTA, Response.class);
+        Response respuesta = actor.recordadoObligatorio(ActorMemory.ULTIMA_RESPUESTA);
         if (respuesta.statusCode() == 200) {
-            String token = Json.leer(respuesta.asString(), MerchantResponse.class).tokenDeAceptacion();
-            actor.recordar(ActorMemory.TOKEN_ACEPTACION, token);
+            actor.recordar(ActorMemory.TOKEN_ACEPTACION,
+                    Json.leer(respuesta.asString(), MerchantResponse.class).tokenDeAceptacion());
         }
     }
 }

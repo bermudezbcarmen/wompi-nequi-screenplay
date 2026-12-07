@@ -16,6 +16,8 @@ import java.time.Duration;
 /** Consulta una transacción por id; opcionalmente espera (polling) hasta un estado final. */
 public class QueryTransaction implements Task {
 
+    private static final String ESTADO_PENDIENTE = "PENDING";
+
     private final String id;
     private boolean hastaEstadoFinal;
 
@@ -39,7 +41,7 @@ public class QueryTransaction implements Task {
 
     @Override
     public void ejecutarComo(Actor actor) {
-        String idFinal = id != null ? id : actor.recordado(ActorMemory.ID_TRANSACCION, String.class);
+        String idFinal = id != null ? id : actor.recordado(ActorMemory.ID_TRANSACCION);
         if (idFinal == null) {
             throw new IllegalStateException("No hay un id de transacción: la creación no devolvió un id.");
         }
@@ -48,29 +50,50 @@ public class QueryTransaction implements Task {
         String llavePublica = EnvConfig.requerir("WOMPI_PUBLIC_KEY");
         Interaction consulta = GetRequest.a("transactions/" + idFinal).conLlave(llavePublica);
 
-        if (hastaEstadoFinal) {
-            Duration limite = Duration.ofSeconds(EnvConfig.obtenerEntero("POLL_TIMEOUT_SECONDS", 60));
-            Duration intervalo = Duration.ofSeconds(EnvConfig.obtenerEntero("POLL_INTERVAL_SECONDS", 3));
-            Polling.esperarHasta(() -> consultar(actor, consulta), QueryTransaction::esEstadoFinal, limite, intervalo);
-        } else {
+        if (!hastaEstadoFinal) {
             actor.intenta(consulta);
+            return;
         }
+
+        Duration limite = segundos("POLL_TIMEOUT_SECONDS", 60);
+        Duration intervalo = segundos("POLL_INTERVAL_SECONDS", 3);
+        Polling.Resultado<Response> resultado = Polling.esperarHasta(
+                () -> consultar(actor, consulta), QueryTransaction::esEstadoFinal, limite, intervalo);
+
+        if (!resultado.condicionCumplida()) {
+            // Un timeout es un fallo de la prueba con causa clara, no un "estado PENDING" confuso en el assert.
+            throw new AssertionError("La transacción " + idFinal + " no llegó a un estado final en "
+                    + limite.toSeconds() + " s (" + resultado.intentos() + " consultas). Último estado: "
+                    + estadoDe(resultado.valor()));
+        }
+    }
+
+    private static Duration segundos(String variable, int porDefecto) {
+        int valor = EnvConfig.obtenerEntero(variable, porDefecto);
+        if (valor <= 0) {
+            throw new IllegalStateException("La variable " + variable + " debe ser mayor que cero");
+        }
+        return Duration.ofSeconds(valor);
     }
 
     /** Ejecuta la consulta y devuelve la respuesta que la interacción dejó en la memoria del actor. */
     private static Response consultar(Actor actor, Interaction consulta) {
         actor.intenta(consulta);
-        return actor.recordado(ActorMemory.ULTIMA_RESPUESTA, Response.class);
+        return actor.recordadoObligatorio(ActorMemory.ULTIMA_RESPUESTA);
     }
 
     private static boolean esEstadoFinal(Response respuesta) {
         if (respuesta.statusCode() != 200) {
             return true; // un error no se arregla esperando
         }
-        String estado = Json.intentarLeer(respuesta.asString(), TransactionResponse.class)
+        String estado = estadoDe(respuesta);
+        return estado != null && !ESTADO_PENDIENTE.equals(estado);
+    }
+
+    private static String estadoDe(Response respuesta) {
+        return Json.intentarLeer(respuesta.asString(), TransactionResponse.class)
                 .map(TransactionResponse::data)
                 .map(TransactionResponse.Data::status)
                 .orElse(null);
-        return estado != null && !"PENDING".equals(estado);
     }
 }

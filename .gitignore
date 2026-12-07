@@ -1,5 +1,7 @@
 # Secretos: nunca versionar
 .env
+.env.*
+!.env.example
 
 # Maven
 target/
@@ -14,3 +16,6 @@ target/
 
 # El PDF del enunciado trae llaves de prueba: no se versiona
 *.pdf
+
+# Un entorno de Postman exportado puede traer llaves: no se versiona
+*.postman_environment.json

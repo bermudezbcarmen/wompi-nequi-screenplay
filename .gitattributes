@@ -1,0 +1,3 @@
+# Evita diferencias de fin de línea entre Windows y Linux/CI
+* text=auto eol=lf
+*.pdf binary

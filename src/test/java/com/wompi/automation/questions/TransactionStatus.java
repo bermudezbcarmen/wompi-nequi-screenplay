@@ -1,7 +1,6 @@
 package com.wompi.automation.questions;
 
 import com.wompi.automation.actors.Actor;
-import com.wompi.automation.actors.ActorMemory;
 import com.wompi.automation.actors.Question;
 import com.wompi.automation.models.TransactionResponse;
 import com.wompi.automation.utils.Json;
@@ -16,10 +15,7 @@ public class TransactionStatus implements Question<String> {
 
     @Override
     public String respondidaPor(Actor actor) {
-        Response respuesta = actor.recordado(ActorMemory.ULTIMA_RESPUESTA, Response.class);
-        if (respuesta == null) {
-            throw new IllegalStateException("El actor aún no ha recibido ninguna respuesta.");
-        }
+        Response respuesta = LastResponse.de(actor);
         return Json.intentarLeer(respuesta.asString(), TransactionResponse.class)
                 .map(TransactionResponse::data)
                 .map(TransactionResponse.Data::status)

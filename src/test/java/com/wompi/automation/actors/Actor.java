@@ -10,7 +10,7 @@ public class Actor {
 
     private final String nombre;
     private final Map<Class<? extends Ability>, Ability> habilidades = new HashMap<>();
-    private final Map<String, Object> memoria = new HashMap<>();
+    private final Map<MemoryKey<?>, Object> memoria = new HashMap<>();
 
     private Actor(String nombre) {
         this.nombre = nombre;
@@ -33,13 +33,23 @@ public class Actor {
         return tipo.cast(habilidad);
     }
 
-    public void recordar(String clave, Object valor) {
+    public <T> void recordar(MemoryKey<T> clave, T valor) {
         memoria.put(clave, valor);
     }
 
-    public <T> T recordado(String clave, Class<T> tipo) {
-        Object valor = memoria.get(clave);
-        return valor == null ? null : tipo.cast(valor);
+    /** Devuelve lo recordado o null si el actor aún no lo ha guardado. */
+    public <T> T recordado(MemoryKey<T> clave) {
+        return clave.tipo().cast(memoria.get(clave));
+    }
+
+    /** Como {@link #recordado}, pero falla con un mensaje claro si el actor no recuerda el valor. */
+    public <T> T recordadoObligatorio(MemoryKey<T> clave) {
+        T valor = recordado(clave);
+        if (valor == null) {
+            throw new IllegalStateException(nombre + " aún no recuerda \"" + clave.nombre()
+                    + "\". Revisa que el paso que lo guarda se haya ejecutado antes.");
+        }
+        return valor;
     }
 
     public void intenta(Task... tareas) {

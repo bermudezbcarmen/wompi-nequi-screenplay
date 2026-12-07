@@ -30,20 +30,18 @@ Característica: Transacciones con Nequi - escenarios negativos
     Entonces la API responde con código 422
     Y la respuesta indica que el token de aceptación ya fue usado
 
+  # Varios mensajes de una misma celda se separan con ";" (el orden importa: es el que devuelve la API).
   @negativo
   Esquema del escenario: Monto inválido
     Cuando el comercio crea una transacción Nequi con los datos "<dataset>"
     Entonces la API responde con código 422
-    Y la respuesta contiene el error de validación en "<campo>":
-      | <mensaje_1> |
-      | <mensaje_2> |
-      | <mensaje_3> |
+    Y la respuesta contiene el error de validación en "<campo>" con los mensajes "<mensajes>"
 
     Ejemplos:
-      | dataset        | campo                 | mensaje_1                                                              | mensaje_2                        | mensaje_3                             |
-      | monto_cero     | valid_amount_in_cents | El monto mínimo de una transacción es $1,500 exceptuando impuestos     |                                  |                                       |
-      | monto_negativo | amount_in_cents       | Debe ser mayor o igual a 0                                             | Debe ser menor o igual a 100000000000000 |                                       |
-      | monto_decimal  | amount_in_cents       | Debe ser tipo integer                                                  | Debe ser mayor o igual a 0       | Debe ser menor o igual a 100000000000000 |
+      | dataset        | campo                 | mensajes                                                                                       |
+      | monto_cero     | valid_amount_in_cents | El monto mínimo de una transacción es $1,500 exceptuando impuestos                              |
+      | monto_negativo | amount_in_cents       | Debe ser mayor o igual a 0;Debe ser menor o igual a 100000000000000                             |
+      | monto_decimal  | amount_in_cents       | Debe ser tipo integer;Debe ser mayor o igual a 0;Debe ser menor o igual a 100000000000000       |
 
   @negativo
   Escenario: Moneda inválida

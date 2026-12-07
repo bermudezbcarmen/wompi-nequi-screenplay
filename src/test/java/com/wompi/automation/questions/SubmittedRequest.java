@@ -14,6 +14,6 @@ public class SubmittedRequest implements Question<TransactionRequest> {
 
     @Override
     public TransactionRequest respondidaPor(Actor actor) {
-        return actor.recordado(ActorMemory.ULTIMA_SOLICITUD, TransactionRequest.class);
+        return actor.recordadoObligatorio(ActorMemory.ULTIMA_SOLICITUD);
     }
 }

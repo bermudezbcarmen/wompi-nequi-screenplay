@@ -46,6 +46,18 @@ Abre `.env` y reemplaza los valores de ejemplo por las llaves reales del sandbox
 mvn clean test
 ```
 
+Solo las pruebas unitarias del framework (sin red ni credenciales):
+
+```bash
+mvn test -Dtest='*UnitTest'
+```
+
+Solo los escenarios BDD contra el sandbox:
+
+```bash
+mvn clean test -Dtest='RunCucumberTest'
+```
+
 ### 4. Ejecutar un subconjunto por etiqueta
 
 ```bash
@@ -79,6 +91,7 @@ Las transacciones creadas exitosamente registran `transaction_id` en el log.
 | `NEQUI_PHONE_DECLINED` | Número de prueba que rechaza la transacción |
 | `POLL_TIMEOUT_SECONDS` | Tiempo máximo de espera de un estado final (por defecto 60) |
 | `POLL_INTERVAL_SECONDS` | Intervalo entre consultas (por defecto 3) |
+| `HTTP_LOG` | `true` imprime cada petición HTTP (la cabecera `Authorization` se enmascara). Por defecto `false` |
 
 Las variables también pueden definirse como variables de entorno del sistema; tienen prioridad sobre `.env`.
 
@@ -87,23 +100,24 @@ Las variables también pueden definirse como variables de entorno del sistema; t
 ```
 src/test/
 ├── java/com/wompi/automation/
-│   ├── abilities/   # ApiClient (configura REST Assured)
-│   ├── actors/      # Actor, Cast, Task, Question, ActorMemory
+│   ├── abilities/   # ApiClient (configura REST Assured: URL, JSON, timeouts, log enmascarado)
+│   ├── actors/      # Actor, Cast, Task, Question, MemoryKey (memoria tipada), ActorMemory
 │   ├── tasks/       # GetAcceptanceToken, CreateNequiTransaction, QueryTransaction
 │   ├── interactions/ # GetRequest, PostRequest (envío HTTP)
-│   ├── questions/   # ResponseCode, TransactionStatus, TransactionDetails,
-│   │                # SubmittedRequest, AcceptanceTokenQuestion, ErrorDetails
+│   ├── questions/   # ResponseCode, TransactionStatus, TransactionDetails, SubmittedRequest,
+│   │                # AcceptanceTokenQuestion, ErrorType, ErrorReason, ValidationMessages
 │   ├── models/      # Request / response (Jackson)
 │   ├── utils/       # IntegritySignature, ReferenceGenerator, Polling, Json
 │   ├── config/      # EnvConfig
-│   ├── testdata/    # TransactionTestData, TestDataLoader
+│   ├── testdata/    # TransactionTestData, TestDataLoader, TransactionRequestFactory
 │   ├── steps/
 │   │   ├── AcceptanceTokenSteps.java
 │   │   ├── NequiTransactionSteps.java
 │   │   ├── TransactionQuerySteps.java
 │   │   └── CommonValidationSteps.java
 │   ├── hooks/       # Before / After
-│   └── runner/      # RunCucumberTest
+│   ├── runner/      # RunCucumberTest
+│   └── unit/        # Pruebas unitarias del framework (*UnitTest, sin red)
 └── resources/
     ├── features/    # Escenarios en Gherkin
     └── testdata/    # Datasets JSON (nequi_transacciones.json)
@@ -122,3 +136,11 @@ Los valores de cada caso (monto, moneda, correo, etc.) están en `src/test/resou
 Cada dataset declara solo lo que cambia respecto a `base`. Para agregar un caso, añade una entrada al JSON y úsala en un
 `.feature`: `Cuando el comercio crea una transacción Nequi con los datos "mi_dataset"`.
 Los resultados esperados quedan en el `.feature`. Las llaves y los números de prueba de Nequi no van en el dataset: están en `.env`.
+
+## Integración continua
+
+`.github/workflows/api-tests.yml` ejecuta primero las pruebas unitarias y luego los escenarios contra el sandbox,
+y publica el reporte de Cucumber como artefacto. Configura en el repositorio (Settings > Secrets and variables > Actions):
+
+- **Secrets:** `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_INTEGRITY_KEY`, `WOMPI_EVENTS_KEY`
+- **Variables:** `WOMPI_BASE_URL`, `NEQUI_PHONE_APPROVED`, `NEQUI_PHONE_DECLINED`

@@ -4,7 +4,7 @@ import com.wompi.automation.actors.Actor;
 import com.wompi.automation.actors.ActorMemory;
 import com.wompi.automation.actors.Question;
 
-/** Token de aceptación que el actor guardó. */
+/** Token de aceptación que el actor guardó (null si aún no lo tiene). */
 public class AcceptanceTokenQuestion implements Question<String> {
 
     public static AcceptanceTokenQuestion guardado() {
@@ -13,6 +13,6 @@ public class AcceptanceTokenQuestion implements Question<String> {
 
     @Override
     public String respondidaPor(Actor actor) {
-        return actor.recordado(ActorMemory.TOKEN_ACEPTACION, String.class);
+        return actor.recordado(ActorMemory.TOKEN_ACEPTACION);
     }
 }
