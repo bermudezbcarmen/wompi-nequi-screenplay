@@ -3,6 +3,7 @@
 Documento técnico de revisión de la prueba **Reto de Automatización - Wompi**.
 
 - **Autora:** Carmen Eduvina Bermúdez Bedoya
+- **Repositorio:** [bermudezbcarmen/wompi-nequi-screenplay](https://github.com/bermudezbcarmen/wompi-nequi-screenplay/)
 - **Alcance:** pruebas de integración vía API del flujo de pago con **Nequi** en el ambiente sandbox de Wompi
 - **Stack:** Java 21 (LTS), Maven, REST Assured, Cucumber (BDD) con Gherkin, JUnit 5, Jackson, AssertJ
 - **Patrón de diseño:** Screenplay
@@ -135,9 +136,9 @@ Screenplay introduce más clases que un enfoque simple. Para un solo recurso de 
 
 | ID | Escenario | Resultado esperado | Automatizado |
 |----|-----------|--------------------|--------------|
-| E1 | Crear una transacción Nequi con el número de prueba que aprueba | 201, estado inicial `PENDING` | Sí |
-| E2 | Consultar la transacción de E1 hasta estado final | Estado final `APPROVED` | Sí |
-| E3 | Validar el contrato de la respuesta (id, referencia, monto y moneda) | Los campos coinciden con la solicitud | Sí |
+| E1 | Transacción Nequi aprobada | 201; estado inicial `PENDING`; después de consultar, estado final `APPROVED` | Sí |
+| E2 | La respuesta de la transacción coincide con la solicitud | 201; la respuesta incluye id y referencia, monto y moneda coinciden con la solicitud | Sí |
+| E3 | Consultar una transacción creada por su id | 200; la respuesta incluye id y referencia, monto y moneda coinciden con la solicitud | Sí |
 | E4 | Obtener el token de aceptación con la llave pública | 200 y `acceptance_token` no vacío | Sí |
 
 ### 4.2 Escenarios alternos y negativos
@@ -147,22 +148,23 @@ Screenplay introduce más clases que un enfoque simple. Para un solo recurso de 
 | A1 | Crear una transacción Nequi con el número de prueba que rechaza y consultarla | Estado final `DECLINED` | Sí |
 | A2 | Firma de integridad inválida | 422; `signature`: “La firma es inválida” | Sí |
 | A3 | Solicitud sin `acceptance_token` | 422; `acceptance_token`: “No está presente” | Sí |
-| A4 | Monto en cero | 422; `valid_amount_in_cents`: monto mínimo de $1,500 exceptuando impuestos | Sí |
-| A5 | Monto negativo | 422; `amount_in_cents`: debe ser mayor o igual a 0 y menor o igual a 100000000000000 | Sí |
-| A6 | Monto con decimales | 422; `amount_in_cents`: debe ser integer, mayor o igual a 0 y menor o igual a 100000000000000 | Sí |
+| A4 | Monto en cero | 422; `valid_amount_in_cents`: “El monto mínimo de una transacción es $1,500 exceptuando impuestos” | Sí |
+| A5 | Monto negativo | 422; `amount_in_cents`: “Debe ser mayor o igual a 0”; “Debe ser menor o igual a 100000000000000” | Sí |
+| A6 | Monto con decimales | 422; `amount_in_cents`: “Debe ser tipo integer”; “Debe ser mayor o igual a 0”; “Debe ser menor o igual a 100000000000000” | Sí |
 | A7 | Moneda inválida | 422; `currency`: “Debe ser uno de estos: COP” | Sí |
 | A8 | Correo del cliente con formato inválido | 422; `customer_email`: “Email inválido” | Sí |
-| A9 | Número de celular con formato inválido | 422; `payment_method.messages.phone_number`: tamaño mínimo y máximo de 10 | Sí |
-| A10 | Petición sin autenticación | 401; `INVALID_ACCESS_TOKEN`, sin llave pública o privada | Sí |
-| A11 | Llave privada incorrecta | 401; `INVALID_ACCESS_TOKEN`, llave no correspondiente al ambiente | Sí |
+| A9 | Número de celular con formato inválido | 422; `payment_method.messages.phone_number`: “El tamaño no puede ser menor que 10”; “El tamaño no puede ser mayor que 10” | Sí |
+| A10 | Petición sin autenticación | 401; `INVALID_ACCESS_TOKEN`; razón: “Se esperaba una llave pública o privada pero no se recibió ninguna” | Sí |
+| A11 | Llave privada incorrecta | 401; `INVALID_ACCESS_TOKEN`; razón: “La llave proporcionada no corresponde a este ambiente, se recibió: claveincorrecta” | Sí |
 | A12 | Consultar una transacción inexistente | 404; `NOT_FOUND_ERROR`: “La entidad solicitada no existe” | Sí |
 | A13 | Crear dos transacciones con la misma referencia | 422; `reference`: “La referencia ya ha sido usada” | Sí |
+| A14 | Solicitud con token de aceptación que ya fue usado | Primera solicitud 201; al reutilizar el token, 422; `acceptance_token`: “El token de aceptación ya fue usado” | Sí |
 
 Los escenarios están en `src/test/resources/features/`:
 
 - `token_aceptacion.feature`: E4
 - `transacciones_nequi_exitosas.feature`: E1, E2, E3 y A1
-- `transacciones_nequi_negativas.feature`: A2 a A13 (A4, A5 y A6 son un *Esquema del escenario* con tres ejemplos de monto)
+- `transacciones_nequi_negativas.feature`: A2 a A14 (A4, A5 y A6 son un *Esquema del escenario* con tres ejemplos de monto)
 
 Etiquetas: `@smoke`, `@exitoso`, `@alterno`, `@negativo` y `@autenticacion`. La referencia duplicada (A13) ya valida el código 422 y el mensaje de `reference`; no está marcada como pendiente.
 
@@ -219,8 +221,8 @@ Etiquetas: `@smoke`, `@exitoso`, `@alterno`, `@negativo` y `@autenticacion`. La 
 
 ```bash
 # 1. Clonar el repositorio
-git clone <URL_DEL_REPOSITORIO>
-cd <nombre-del-repositorio>
+git clone https://github.com/bermudezbcarmen/wompi-nequi-screenplay.git
+cd wompi-nequi-screenplay
 
 # 2. Verificar las versiones
 java -version

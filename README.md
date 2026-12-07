@@ -2,6 +2,7 @@
 
 Pruebas de integración vía API del flujo de pago con **Nequi** en el sandbox de Wompi.
 
+- **Repositorio:** [bermudezbcarmen/wompi-nequi-screenplay](https://github.com/bermudezbcarmen/wompi-nequi-screenplay/)
 - **Lenguaje:** Java 21 (LTS)
 - **Herramientas:** Maven, REST Assured, Cucumber (BDD) con Gherkin, JUnit 5, Jackson, AssertJ
 - **Patrón de diseño:** Screenplay (ver `REVIEW.md` para la arquitectura, escenarios y decisiones técnicas)
@@ -17,8 +18,8 @@ Pruebas de integración vía API del flujo de pago con **Nequi** en el sandbox d
 ### 1. Clonar el repositorio
 
 ```bash
-git clone <URL_DEL_REPOSITORIO>
-cd <nombre-del-repositorio>
+git clone https://github.com/bermudezbcarmen/wompi-nequi-screenplay.git
+cd wompi-nequi-screenplay
 ```
 
 ### 2. Crear el archivo de variables de entorno
@@ -105,7 +106,8 @@ src/test/
 │   ├── tasks/       # GetAcceptanceToken, CreateNequiTransaction, QueryTransaction
 │   ├── interactions/ # GetRequest, PostRequest (envío HTTP)
 │   ├── questions/   # ResponseCode, TransactionStatus, TransactionDetails, SubmittedRequest,
-│   │                # AcceptanceTokenQuestion, ErrorType, ErrorReason, ValidationMessages
+│   │                # AcceptanceTokenQuestion, LastResponse, ErrorType, ErrorReason,
+│   │                # ValidationMessages
 │   ├── models/      # Request / response (Jackson)
 │   ├── utils/       # IntegritySignature, ReferenceGenerator, Polling, Json
 │   ├── config/      # EnvConfig
@@ -140,7 +142,8 @@ Los resultados esperados quedan en el `.feature`. Las llaves y los números de p
 ## Integración continua
 
 `.github/workflows/api-tests.yml` ejecuta primero las pruebas unitarias y luego los escenarios contra el sandbox,
-y publica el reporte de Cucumber como artefacto. Configura en el repositorio (Settings > Secrets and variables > Actions):
+y publica el reporte de Cucumber como artefacto. El job de integración usa el Environment `Wompi Sandbox`.
+En GitHub, configúralo en **Settings > Environments > Wompi Sandbox**:
 
-- **Secrets:** `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_INTEGRITY_KEY`, `WOMPI_EVENTS_KEY`
-- **Variables:** `WOMPI_BASE_URL`, `NEQUI_PHONE_APPROVED`, `NEQUI_PHONE_DECLINED`
+- **Environment secrets:** `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_INTEGRITY_KEY`, `WOMPI_EVENTS_KEY`
+- **Environment variables:** `WOMPI_BASE_URL`, `NEQUI_PHONE_APPROVED`, `NEQUI_PHONE_DECLINED`
