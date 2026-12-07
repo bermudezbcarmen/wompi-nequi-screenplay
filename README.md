@@ -1,78 +1,101 @@
-# Wompi Nequi API Automation
+# Wompi - Automatización de pruebas API (Nequi)
 
-Framework Maven inicial para pruebas API de Wompi Colombia usando Java, REST Assured,
-Cucumber BDD, JUnit 5 y una arquitectura basada en el patrón Screenplay.
+Pruebas de integración vía API del flujo de pago con **Nequi** en el sandbox de Wompi.
+
+- **Lenguaje:** Java 21 (LTS)
+- **Herramientas:** Maven, REST Assured, Cucumber (BDD) con Gherkin, JUnit 5, Jackson, AssertJ
+- **Patrón de diseño:** Screenplay (ver `REVIEW.md` para la arquitectura, escenarios y decisiones técnicas)
 
 ## Requisitos
 
-- Java 25 LTS
-- Maven 3.9 o superior
-- Git
-- Acceso opcional a un entorno Sandbox de Wompi
+- JDK 21 (verifica con `java -version`)
+- Maven 3.9 o superior (verifica con `mvn -version`)
+- Credenciales del sandbox de Wompi (llaves pública, privada e integridad)
 
-## Configuración
+## Instalación y ejecución local
 
-1. Clona el repositorio y entra a su directorio.
-2. Instala Java 25 y Maven.
-3. Verifica las herramientas:
+### 1. Clonar el repositorio
+
+```bash
+git clone <URL_DEL_REPOSITORIO>
+cd <nombre-del-repositorio>
+```
+
+### 2. Crear el archivo de variables de entorno
+
+Windows (PowerShell o CMD):
 
 ```powershell
-java -version
-mvn -version
+copy .env.example .env
 ```
 
-4. Copia el ejemplo de variables:
+macOS / Linux:
 
-```powershell
-Copy-Item .env.example .env
+```bash
+cp .env.example .env
 ```
 
+Abre `.env` y reemplaza los valores de ejemplo por las llaves reales del sandbox y por los números de prueba de Nequi
+(ver la documentación de Wompi: Métodos de pago > Nequi). Cada variable está descrita en `.env.example`.
 
-## Ejecución
+> El archivo `.env` está en `.gitignore`. **Nunca subas llaves reales al repositorio.**
 
-Compilar:
+### 3. Ejecutar todas las pruebas
 
-```powershell
-mvn clean compile
+```bash
+mvn clean test
 ```
 
-Ejecutar todas las pruebas y generar reportes:
+### 4. Ejecutar un subconjunto por etiqueta
 
-```powershell
-mvn test
+```bash
+mvn clean test -Dcucumber.filter.tags="@smoke"
+mvn clean test -Dcucumber.filter.tags="@negativo"
+mvn clean test -Dcucumber.filter.tags="@exitoso"
+mvn clean test -Dcucumber.filter.tags="@autenticacion"
 ```
 
-Ejecutar por etiqueta Cucumber:
+En PowerShell, si las comillas dan problemas, usa: `mvn clean test "-Dcucumber.filter.tags=@smoke"`.
 
-```powershell
-mvn test "-Dcucumber.filter.tags=@smoke"
+### 5. Ver los reportes
+
+Los reportes quedan en `target/cucumber-reports/`:
+
+- `report.html` (ábrelo en el navegador)
+- `report.json`
+
+Las transacciones creadas exitosamente registran `transaction_id` en el log.
+
+## Variables de entorno
+
+| Variable | Descripción |
+|----------|-------------|
+| `WOMPI_BASE_URL` | URL base del sandbox |
+| `WOMPI_PUBLIC_KEY` | Llave pública del comercio |
+| `WOMPI_PRIVATE_KEY` | Llave privada del comercio |
+| `WOMPI_INTEGRITY_KEY` | Llave de integridad (firma SHA-256) |
+| `WOMPI_EVENTS_KEY` | Llave de eventos (webhooks); documentada, aún sin uso |
+| `NEQUI_PHONE_APPROVED` | Número de prueba que aprueba la transacción |
+| `NEQUI_PHONE_DECLINED` | Número de prueba que rechaza la transacción |
+| `POLL_TIMEOUT_SECONDS` | Tiempo máximo de espera de un estado final (por defecto 60) |
+| `POLL_INTERVAL_SECONDS` | Intervalo entre consultas (por defecto 3) |
+
+Las variables también pueden definirse como variables de entorno del sistema; tienen prioridad sobre `.env`.
+
+## Estructura
+
 ```
-
-Los reportes HTML y JSON se generan en `target/cucumber-reports/`.
-
-## Arquitectura
-
-```text
-com.wompi
-├── abilities       # Configuración y capacidad HTTP del actor
-├── actors          # Actores y construcción de su estado
-├── interactions    # Operaciones técnicas REST Assured
-├── tasks           # Acciones futuras de alto nivel
-├── questions       # Extracción de datos desde el estado/respuesta
-├── models
-│   ├── request     # DTOs futuros de solicitud
-│   └── response    # DTOs futuros de respuesta
-├── config          # Configuración tipada y variables de entorno
-└── utils           # Utilidades pequeñas y redacción segura
+src/test/
+├── java/com/wompi/automation/
+│   ├── abilities/   # ConsumirApi (REST Assured)
+│   ├── actors/      # Actor, Cast, Task, Question, Memoria
+│   ├── tasks/       # ObtenerTokenDeAceptacion, CrearTransaccionNequi, ConsultarTransaccion
+│   ├── questions/   # CodigoDeRespuesta, EstadoDeLaTransaccion, DetalleDelError, ...
+│   ├── models/      # Request / response (Jackson)
+│   ├── utils/       # FirmaIntegridad, GeneradorReferencia, Polling, Json
+│   ├── config/      # EnvConfig
+│   ├── steps/       # Step definitions
+│   ├── hooks/       # Before / After
+│   └── runner/      # RunCucumberTest
+└── resources/features/   # Escenarios en Gherkin
 ```
-
-Los Step Definitions traducen Gherkin a acciones; no contienen lógica HTTP.
-Los Hooks mantienen el actor en `ThreadLocal`, aislado por escenario.
-
-## Reportes y seguridad
-
-- Cucumber genera HTML y JSON.
-- `.env` está excluido de Git.
-- Las llaves no tienen valores predeterminados.
-- El logging de depuración debe redactar autorización y secretos antes de registrarse.
-- Las transacciones reales no están incluidas en esta fase.

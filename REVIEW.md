@@ -4,7 +4,7 @@ Documento técnico de revisión de la prueba **Reto de Automatización - Wompi**
 
 - **Autora:** Carmen Eduvina Bermúdez Bedoya
 - **Alcance:** pruebas de integración vía API del flujo de pago con **Nequi** en el ambiente sandbox de Wompi
-- **Stack:** Java 25 (LTS), Maven, REST Assured, Cucumber (BDD) con Gherkin, JUnit 5, Jackson, AssertJ
+- **Stack:** Java 21 (LTS), Maven, REST Assured, Cucumber (BDD) con Gherkin, JUnit 5, Jackson, AssertJ
 - **Patrón de diseño:** Screenplay
 
 ---
@@ -30,7 +30,7 @@ El framework automatiza la creación y consulta de transacciones Nequi contra el
 │                                                             │  ConsultarTransaccion
 ├─────────────────────────────────────────────────────────────┤
 │  Questions (qué se verifica)   questions/                   │  CodigoDeRespuesta,
-│                                                             │  EstadoDeLaTransaccion, MensajeDeError
+│                                                             │  EstadoDeLaTransaccion, DetalleDelError
 ├─────────────────────────────────────────────────────────────┤
 │  Abilities                     abilities/                   │  ConsumirApi (REST Assured)
 ├─────────────────────────────────────────────────────────────┤
@@ -57,18 +57,23 @@ repositorio/
 └── src/
     └── test/
         ├── java/com/wompi/automation/
-        │   ├── abilities/     # ConsumirApi
-        │   ├── actors/        # Actor, Cast
-        │   ├── tasks/         # tareas del actor
-        │   ├── questions/     # preguntas sobre los resultados
-        │   ├── models/        # POJOs / records de request y response
-        │   ├── utils/         # FirmaIntegridad, Polling, GeneradorReferencia
+        │   ├── abilities/     # Ability, ConsumirApi
+        │   ├── actors/        # Actor, Cast, Task, Question, Memoria
+        │   ├── tasks/         # ObtenerTokenDeAceptacion, CrearTransaccionNequi, ConsultarTransaccion
+        │   ├── questions/     # CodigoDeRespuesta, EstadoDeLaTransaccion, DatosDeLaTransaccion,
+        │   │                  # SolicitudEnviada, TokenDeAceptacion, DetalleDelError
+        │   ├── models/        # TransactionRequest, TransactionResponse, MerchantResponse, ErrorResponse
+        │   ├── utils/         # FirmaIntegridad, GeneradorReferencia, Polling, Json
         │   ├── config/        # EnvConfig
-        │   ├── steps/         # step definitions
-        │   ├── hooks/         # Before / After
-        │   └── runner/        # TestRunner (Cucumber + JUnit 5)
+        │   ├── steps/         # NequiSteps
+        │   ├── hooks/         # Hooks
+        │   └── runner/        # RunCucumberTest (Cucumber + JUnit 5)
         └── resources/
-            └── features/      # archivos .feature (Gherkin)
+            ├── junit-platform.properties
+            └── features/
+                ├── token_aceptacion.feature
+                ├── transacciones_nequi_exitosas.feature
+                └── transacciones_nequi_negativas.feature
 ```
 
 ### 2.3 Flujo de la prueba principal
@@ -87,7 +92,7 @@ Screenplay modela la prueba desde el punto de vista de quien actúa, no desde la
 - **Actor:** el comercio que paga con Nequi. Tiene un nombre, recuerda datos entre pasos (token de aceptación, id de transacción, última respuesta) y puede tener habilidades.
 - **Ability (habilidad):** `ConsumirApi` le da al actor la capacidad de hablar con la API. Encapsula la configuración de REST Assured (URL base, formato JSON, autenticación).
 - **Task (tarea):** acciones de negocio que el actor realiza, por ejemplo `ObtenerTokenDeAceptacion`, `CrearTransaccionNequi` y `ConsultarTransaccion`. Las tareas aceptan variaciones con una sintaxis fluida (monto, moneda, correo, firma, autenticación), lo que permite construir los escenarios negativos cambiando solo un dato del caso válido.
-- **Question (pregunta):** consultas sobre lo ocurrido, por ejemplo `CodigoDeRespuesta`, `EstadoDeLaTransaccion` y `MensajeDeError`. Las verificaciones usan AssertJ.
+- **Question (pregunta):** consultas sobre lo ocurrido, por ejemplo `CodigoDeRespuesta`, `EstadoDeLaTransaccion` y `DetalleDelError`. Las verificaciones usan AssertJ.
 
 ### Por qué este patrón
 
@@ -107,7 +112,7 @@ Screenplay introduce más clases que un enfoque simple. Para un solo recurso de 
 
 ## 4. Escenarios de prueba
 
-> **Nota:** los resultados esperados de los escenarios negativos (códigos y mensajes) se definieron a partir de la documentación y deben ajustarse a lo observado en el sandbox. La columna *Automatizado* indica si el escenario está implementado en el código.
+> **Nota:** los códigos HTTP y detalles de error de esta tabla corresponden a las aserciones de los features. La ejecución de integración requiere credenciales y datos válidos del sandbox. La columna *Automatizado* indica si el escenario está implementado en el código.
 
 ### 4.1 Escenarios exitosos
 
@@ -115,7 +120,7 @@ Screenplay introduce más clases que un enfoque simple. Para un solo recurso de 
 |----|-----------|--------------------|--------------|
 | E1 | Crear una transacción Nequi con el número de prueba que aprueba | 201, estado inicial `PENDING` | Sí |
 | E2 | Consultar la transacción de E1 hasta estado final | Estado final `APPROVED` | Sí |
-| E3 | Validar el contrato de la respuesta (id, referencia, monto, moneda, estado) | Los campos coinciden con la solicitud | Sí |
+| E3 | Validar el contrato de la respuesta (id, referencia, monto y moneda) | Los campos coinciden con la solicitud | Sí |
 | E4 | Obtener el token de aceptación con la llave pública | 200 y `acceptance_token` no vacío | Sí |
 
 ### 4.2 Escenarios alternos y negativos
@@ -123,26 +128,32 @@ Screenplay introduce más clases que un enfoque simple. Para un solo recurso de 
 | ID | Escenario | Resultado esperado | Automatizado |
 |----|-----------|--------------------|--------------|
 | A1 | Crear una transacción Nequi con el número de prueba que rechaza y consultarla | Estado final `DECLINED` | Sí |
-| A2 | Firma de integridad inválida | Rechazo 4xx con detalle de error | Sí |
-| A3 | Solicitud sin `acceptance_token` | Rechazo 4xx con detalle de error | Sí |
-| A4 | Monto en cero | Rechazo 4xx con detalle de error | Sí |
-| A5 | Monto negativo | Rechazo 4xx con detalle de error | Sí |
-| A6 | Monto con decimales | Rechazo 4xx con detalle de error | Pendiente |
-| A7 | Moneda inválida | Rechazo 4xx con detalle de error | Pendiente |
-| A8 | Correo del cliente con formato inválido | Rechazo 4xx con detalle de error | Pendiente |
-| A9 | Número de celular con formato inválido | Rechazo 4xx con detalle de error | Pendiente |
-| A10 | Petición sin autenticación | 401 | Sí |
-| A11 | Llave privada incorrecta | 401 | Sí |
-| A12 | Consultar una transacción inexistente | 404 | Sí |
-| A13 | Crear dos transacciones con la misma referencia | La segunda es rechazada | Pendiente |
+| A2 | Firma de integridad inválida | 422; `signature`: “La firma es inválida” | Sí |
+| A3 | Solicitud sin `acceptance_token` | 422; `acceptance_token`: “No está presente” | Sí |
+| A4 | Monto en cero | 422; `valid_amount_in_cents`: monto mínimo de $1,500 exceptuando impuestos | Sí |
+| A5 | Monto negativo | 422; `amount_in_cents`: debe ser mayor o igual a 0 y menor o igual a 100000000000000 | Sí |
+| A6 | Monto con decimales | 422; `amount_in_cents`: debe ser integer, mayor o igual a 0 y menor o igual a 100000000000000 | Sí |
+| A7 | Moneda inválida | 422; `currency`: “Debe ser uno de estos: COP” | Sí |
+| A8 | Correo del cliente con formato inválido | 422; `customer_email`: “Email inválido” | Sí |
+| A9 | Número de celular con formato inválido | 422; `payment_method.messages.phone_number`: tamaño mínimo y máximo de 10 | Sí |
+| A10 | Petición sin autenticación | 401; `INVALID_ACCESS_TOKEN`, sin llave pública o privada | Sí |
+| A11 | Llave privada incorrecta | 401; `INVALID_ACCESS_TOKEN`, llave no correspondiente al ambiente | Sí |
+| A12 | Consultar una transacción inexistente | 404; `NOT_FOUND_ERROR`: “La entidad solicitada no existe” | Sí |
+| A13 | Crear dos transacciones con la misma referencia | 422; `reference`: “La referencia ya ha sido usada” | Sí |
 
-Los escenarios *Pendiente* están diseñados y documentados, y se dejaron fuera de la automatización por alcance y tiempo.
+Los escenarios están en `src/test/resources/features/`:
+
+- `token_aceptacion.feature`: E4
+- `transacciones_nequi_exitosas.feature`: E1, E2, E3 y A1
+- `transacciones_nequi_negativas.feature`: A2 a A13 (A4, A5 y A6 son un *Esquema del escenario* con tres ejemplos de monto)
+
+Etiquetas: `@smoke`, `@exitoso`, `@alterno`, `@negativo` y `@autenticacion`. La referencia duplicada (A13) ya valida el código 422 y el mensaje de `reference`; no está marcada como pendiente.
 
 ## 5. Decisiones técnicas
 
 | Decisión | Motivo |
 |----------|--------|
-| **Java 25 (LTS)** | Requisito de la prueba: versión LTS de Java. Se configura con `maven.compiler.release=25`. |
+| **Java 21 (LTS)** | Requisito de la prueba: versión LTS de Java. Se configura con `maven.compiler.release=21`. |
 | **Maven** | Gestión de dependencias y ejecución estándar. |
 | **Cucumber con Gherkin** | Requisito de BDD. Los escenarios en Gherkin sirven como documentación ejecutable y los entiende también quien no programa. |
 | **JUnit 5** | Motor de ejecución de las pruebas (JUnit Platform) mediante el runner de Cucumber. |
@@ -156,13 +167,13 @@ Los escenarios *Pendiente* están diseñados y documentados, y se dejaron fuera 
 | **Referencia única por ejecución** | `GeneradorReferencia` combina marca de tiempo y valor aleatorio. Evita colisiones entre corridas, porque la referencia debe ser única. |
 | **Firma en una utilidad aislada** | `FirmaIntegridad` calcula SHA-256 con `MessageDigest`. Es fácil de verificar contra la documentación. |
 | **Negativos como variaciones de un caso válido** | Cada negativo cambia un solo dato del caso base, así el resultado se atribuye a esa causa. |
-| **Etiquetas de Cucumber (`@smoke`, `@negative`)** | Permiten ejecutar subconjuntos de las pruebas. |
+| **Etiquetas de Cucumber (`@smoke`, `@exitoso`, `@alterno`, `@negativo`, `@autenticacion`)** | Permiten ejecutar subconjuntos de las pruebas. |
 | **Reporte HTML/JSON de Cucumber** | Evidencia de ejecución sin herramientas adicionales. |
 | **Método de pago Nequi** | Flujo asíncrono simple, con casos de prueba claros para aprobación y rechazo. |
 
 ### Limitaciones y mejoras futuras
 
-- Automatizar los escenarios pendientes (A6, A7, A8, A9, A13).
+- La ejecución completa depende de la disponibilidad del sandbox y de credenciales y teléfonos de prueba válidos. Si Wompi cambia sus respuestas, deben actualizarse las aserciones correspondientes en los features.
 - Añadir validación de esquema JSON de las respuestas con un archivo de esquema versionado.
 - Integrar la ejecución en un pipeline de CI (por ejemplo, GitHub Actions) con las llaves como *secrets*.
 - Cubrir los webhooks de eventos (llave de eventos) y la validación de su firma.
@@ -173,7 +184,7 @@ Los escenarios *Pendiente* están diseñados y documentados, y se dejaron fuera 
 
 ### Requisitos
 
-- Java 25 (JDK)
+- Java 21 (JDK)
 - Maven 3.9 o superior
 - Credenciales del sandbox de Wompi
 
@@ -197,7 +208,7 @@ mvn clean test
 
 # 5. Ejecutar solo un subconjunto por etiqueta
 mvn clean test -Dcucumber.filter.tags="@smoke"
-mvn clean test -Dcucumber.filter.tags="@negative"
+mvn clean test -Dcucumber.filter.tags="@negativo"
 ```
 
 ### Variables de entorno
@@ -227,7 +238,6 @@ Los reportes quedan en `target/cucumber-reports/` (HTML y JSON).
 ### Herramientas utilizadas
 
 - **Claude (Anthropic):** planeación de la prueba, diseño de escenarios, colección de Postman para explorar la API, borradores de código y de documentación.
-- **[Agregar otras herramientas si las usaste: GitHub Copilot, ChatGPT, Codex, etc.]**
 
 ### Cómo las aproveché
 
@@ -241,7 +251,8 @@ Los reportes quedan en `target/cucumber-reports/` (HTML y JSON).
 - **Verificación contra la documentación oficial:** los endpoints, el orden de la firma, el cuerpo de `payment_method` y los números de prueba generados por la IA se contrastaron con `docs.wompi.co`, porque la IA no tenía acceso a la documentación oficial.
 - **Validación en Postman:** el flujo se probó contra el sandbox antes de automatizarlo. Un error 401 inicial se debió a que las variables del entorno estaban vacías, no a un fallo del flujo.
 - **Ejecución real:** todo el código generado se ejecutó contra el sandbox y se ajustó a las respuestas observadas.
-- **Correcciones concretas realizadas sobre lo generado:**
-  - **[Completar con ajustes reales, por ejemplo: corrección del orden de la firma, del código de error esperado, del manejo de las esperas.]**
-  - **[...]**
+- **Actualizaciones concretas de la implementación:**
+  - Las pruebas negativas validan códigos HTTP y mensajes específicos para validación, autenticación, recursos inexistentes y referencias duplicadas.
+  - El caso de referencia duplicada obtiene un token de aceptación nuevo antes de la segunda solicitud.
+  - Las respuestas exitosas de creación registran `transaction_id` en el log.
 - **Seguridad:** revisé que ninguna llave quedara en el código, en `.env.example` ni en el historial de commits.
